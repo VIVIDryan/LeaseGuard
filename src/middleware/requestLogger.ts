@@ -1,3 +1,5 @@
 import morgan from "morgan";
 
-export const requestLogger = morgan(':method :url :status :response-time ms');
+morgan.token("req_id", (_req, res) => (res.locals.requestId as string) ?? "-");
+
+export const requestLogger = morgan(":req_id :method :url :status :response-time ms");

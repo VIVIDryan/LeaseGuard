@@ -56,6 +56,10 @@ LeaseGuard/
   - 固定 mock 结果（无 Key 也能联调 iOS）
 - `GET /health`
 
+说明：
+- 所有响应都会带 `x-request-id` 响应头
+- 错误响应体也会包含 `requestId` 字段，便于日志排查
+
 ### ClauseResult 字段
 
 ```json
@@ -73,6 +77,14 @@ LeaseGuard/
 - `ANALYZE_MODE=mock`：`POST /api/analyze-lease` 直接返回固定 mock（便于前端先跑通）
 - `ANALYZE_MODE=live`：走分段切块 + LLM 抽取 + 规则引擎评级
 - 无论何种模式，`GET /api/analyze-lease/mock` 都可用
+
+### LLM 供应商切换（OpenAI / 兼容供应商）
+
+- 后端使用 OpenAI 兼容协议（`Bearer` + `POST /v1/chat/completions`）
+- 通过环境变量切换：
+  - `LLM_PROVIDER=openai` 或 `openai_compatible` 或 `vapi`
+  - `LLM_BASE_URL`：供应商网关域名（不带尾部斜杠）
+  - `LLM_CHAT_COMPLETIONS_PATH`：默认 `/v1/chat/completions`
 
 ## 4. 分段切块策略
 
@@ -123,9 +135,11 @@ LeaseGuard/
 - `VALIDATION_ERROR` 请求参数校验失败
 - `LLM_KEY_MISSING` 未配置 Key
 - `LLM_TIMEOUT` LLM 超时
+- `LLM_RATE_LIMITED` LLM 限流（HTTP 429）
 - `LLM_HTTP_ERROR` LLM HTTP 错误
 - `LLM_JSON_PARSE_ERROR` LLM 非 JSON
 - `LLM_SCHEMA_INVALID` LLM JSON 不符合 schema
+- `CHUNK_LIMIT_EXCEEDED` 文本分块数超过上限（建议精简文本）
 - `RATE_LIMITED` 触发限流
 - `NOT_FOUND` 路由不存在
 - `INTERNAL_ERROR` 服务内部错误
@@ -158,8 +172,14 @@ npm run dev
 
 ```env
 ANALYZE_MODE=live
-LLM_API_KEY=你的OpenAIKey
-LLM_MODEL=gpt-4.1-mini
+LLM_PROVIDER=vapi
+LLM_API_KEY=你的供应商Key
+LLM_BASE_URL=https://api.gpt.ge
+LLM_CHAT_COMPLETIONS_PATH=/v1/chat/completions
+LLM_MODEL=gpt-4o-mini
+LLM_RETRY_MAX=2
+LLM_RETRY_BASE_MS=1200
+ANALYZE_MAX_CHUNKS=80
 ```
 
 5. 健康检查
@@ -194,4 +214,3 @@ curl -X POST http://127.0.0.1:3000/api/analyze-lease \
 - 类型检查：`npm run typecheck`
 - 构建：`npm run build`
 - 生产运行：`npm start`
-
